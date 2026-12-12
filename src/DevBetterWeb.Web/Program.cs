@@ -27,6 +27,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using NimblePros.Metronome;
 using Serilog;
@@ -72,7 +73,7 @@ builder.Services.Configure<CookiePolicyOptions>(options =>
 
 builder.Services.AddLogging();
 
-builder.Services.Configure<ApiMailSenderOptions>(builder.Configuration.GetSection("ApiMailSenderOptions")); 
+builder.Services.Configure<ApiMailSenderOptions>(builder.Configuration.GetSection("ApiMailSenderOptions"));
 builder.Services.Configure<DiscordWebhookUrls>(builder.Configuration.GetSection("DiscordWebhookUrls"));
 builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("StripeOptions"));
 builder.Services.Configure<SubscriptionPlanOptions>(builder.Configuration.GetSection("SubscriptionPlanOptions"));
@@ -197,6 +198,19 @@ if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
 
 
 var app = builder.Build();
+
+if (!ApiSettings.IsConfigured(app.Services.GetRequiredService<IOptions<ApiSettings>>().Value.ApiKey))
+{
+	const string apiKeyNotConfiguredMessage = "ApiSettings:ApiKey is not configured (empty or placeholder). Uploader API key access is disabled.";
+	if (isProduction)
+	{
+		app.Logger.LogError(apiKeyNotConfiguredMessage);
+	}
+	else
+	{
+		app.Logger.LogWarning(apiKeyNotConfiguredMessage);
+	}
+}
 
 if (app.Environment.IsDevelopment())
 {
